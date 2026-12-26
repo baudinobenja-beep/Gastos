@@ -206,10 +206,15 @@ function armarResumen(hoja, nombre) {
   const ultimaFila = FILA_ENC - 2; // deja una fila libre antes del cuadro
   bloques.forEach(([letra, titulo, cual, campo]) => {
     const c = hoja.getRange(letra + '1').getColumn();
-    const rango = hoja.getRange(5, c, ultimaFila - 4, 1).getA1Notation();
     hoja.getRange(4, c, 1, 2).setValues([[titulo, '']]);
     hoja.getRange(5, c).setFormula('=IFERROR(SORT(UNIQUE(FILTER(' + R(campo) + ',' + tipo + '="' + cual + '",' + R(campo) + '<>""))),"")');
-    hoja.getRange(5, c + 1).setFormula('=ARRAYFORMULA(IF(' + rango + '="","",SUMIFS(' + monto + ',' + tipo + ',"' + cual + '",' + R(campo) + ',' + rango + ')))');
+    // un SUMIFS por fila (SUMIFS no funciona dentro de ARRAYFORMULA: repetía el primer total)
+    const formulas = [];
+    for (let f = 5; f <= ultimaFila; f++) {
+      const nombre = hoja.getRange(f, c).getA1Notation();
+      formulas.push(['=IF(' + nombre + '="","",SUMIFS(' + monto + ',' + tipo + ',"' + cual + '",' + R(campo) + ',' + nombre + '))']);
+    }
+    hoja.getRange(5, c + 1, formulas.length, 1).setFormulas(formulas);
     hoja.getRange(5, c + 1, ultimaFila - 4, 1).setNumberFormat(MONEDA);
   });
   hoja.getRange(4, 1, 1, 17).setFontWeight('bold');
